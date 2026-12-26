@@ -93,7 +93,7 @@ lab-tracker/
 - [x] Data models: Course, Lab, Submission (with foreign keys)
 - [x] REST API: create/list for courses, labs; create/list/grade for submissions
 - [x] Foreign key enforcement + clean error handling (400 instead of 500)
-- [ ] Basic frontend (HTML/CSS/JS)
-- [ ] Automated tests
-- [ ] Docker setup
+- [X] Basic frontend (HTML/CSS/JS)
+- [X] Automated tests
+- [X] Docker setup
 - [ ] Deployed demo link
