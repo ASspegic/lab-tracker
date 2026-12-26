@@ -140,7 +140,10 @@ function makeGradeForm(id) {
   return form;
 }
 
-// ---- Initial load ----
-loadCourses();
-loadLabs();
-loadSubmissions();
+setupAuth("teacher", false).then((authenticated) => {
+  if (authenticated) {
+    loadCourses();
+    loadLabs();
+    loadSubmissions();
+  }
+});

@@ -7,36 +7,48 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header><h1>Teacher</h1></header>
+  <header>
+    <h1>Teacher</h1>
+    <span id="current-user"></span>
+    <button id="logout-button" type="button" hidden>Log out</button>
+  </header>
   <main>
-    <!-- Courses -->
-    <section>
-      <h2>Courses</h2>
-      <form id="course-form">
-        <input type="text" id="course-name" placeholder="Course name" required>
-        <input type="text" id="course-code" placeholder="Code (e.g. SE201)" required>
-        <button type="submit">Add Course</button>
+    <section id="auth-panel">
+      <h2>Teacher sign in</h2>
+      <form id="login-form">
+        <input id="login-email" type="email" placeholder="Email" required>
+        <input id="login-password" type="password" placeholder="Password" required>
+        <button type="submit">Sign in</button>
       </form>
-      <ul id="course-list"></ul>
+      <p id="auth-message" role="status"></p>
     </section>
-
-    <!-- Labs -->
-    <section>
-      <h2>Labs</h2>
-      <form id="lab-form">
-        <input type="text" id="lab-title" placeholder="Lab title" required>
-        <input type="text" id="lab-deadline" placeholder="Deadline (e.g. 2026-07-25)" required>
-        <select id="lab-course-id" required></select>
-        <button type="submit">Add Lab</button>
-      </form>
-      <ul id="lab-list"></ul>
-    </section>
-
-    <section>
-      <h2>Submissions</h2>
-      <ul id="submission-list"></ul>
-    </section>
+    <div id="app-content" hidden>
+      <section>
+        <h2>Courses</h2>
+        <form id="course-form">
+          <input type="text" id="course-name" placeholder="Course name" required>
+          <input type="text" id="course-code" placeholder="Code (e.g. SE201)" required>
+          <button type="submit">Add Course</button>
+        </form>
+        <ul id="course-list"></ul>
+      </section>
+      <section>
+        <h2>Labs</h2>
+        <form id="lab-form">
+          <input type="text" id="lab-title" placeholder="Lab title" required>
+          <input type="text" id="lab-deadline" placeholder="Deadline (e.g. 2026-07-25)" required>
+          <select id="lab-course-id" required></select>
+          <button type="submit">Add Lab</button>
+        </form>
+        <ul id="lab-list"></ul>
+      </section>
+      <section>
+        <h2>Submissions</h2>
+        <ul id="submission-list"></ul>
+      </section>
+    </div>
   </main>
+  <script src="/static/auth.js"></script>
   <script src="/static/teacher.js"></script>
 </body>
 </html>

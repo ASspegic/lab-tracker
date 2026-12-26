@@ -1,16 +1,34 @@
 import os
+import logging
+import secrets
 import uuid
-from fastapi import FastAPI, Depends, HTTPException, UploadFile
+from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile
+from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
-from database import engine, Base, SessionLocal
+from database import SessionLocal, migrate_database
 import models
+from security import hash_password, normalize_email, verify_password
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
 app = FastAPI()
-Base.metadata.create_all(bind=engine)
+migrate_database()
+
+session_secret = os.getenv("SESSION_SECRET")
+if not session_secret:
+    session_secret = secrets.token_urlsafe(32)
+    logging.warning(
+        "SESSION_SECRET is unset; sessions will be invalidated when the server restarts"
+    )
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=session_secret,
+    max_age=12 * 60 * 60,
+    same_site="lax",
+    https_only=os.getenv("COOKIE_SECURE", "").lower() == "true",
+)
 
 
 def get_db():
@@ -21,11 +39,124 @@ def get_db():
         db.close()
 
 
+class UserCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("name")
+    @classmethod
+    def trim_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Name cannot be blank")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return normalize_email(value)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return normalize_email(value)
+
+
+def user_response(user: models.User) -> dict:
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+    }
+
+
+def get_current_user(
+    request: Request, db: Session = Depends(get_db)
+) -> models.User:
+    user_id = request.session.get("user_id")
+    if not isinstance(user_id, int):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if user is None:
+        request.session.clear()
+        raise HTTPException(status_code=401, detail="Authentication required")
+    if user.role not in {"student", "teacher"}:
+        request.session.clear()
+        raise HTTPException(status_code=403, detail="Invalid account role")
+    return user
+
+
+def require_teacher(
+    user: models.User = Depends(get_current_user),
+) -> models.User:
+    if user.role != "teacher":
+        raise HTTPException(status_code=403, detail="Teacher access required")
+    return user
+
+
+def require_student(
+    user: models.User = Depends(get_current_user),
+) -> models.User:
+    if user.role != "student":
+        raise HTTPException(status_code=403, detail="Student access required")
+    return user
+
+
+@app.post("/auth/register", status_code=201)
+def register_student(user: UserCreate, request: Request, db: Session = Depends(get_db)):
+    new_user = models.User(
+        name=user.name,
+        email=user.email,
+        password_hash=hash_password(user.password),
+        role="student",
+    )
+    db.add(new_user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email is already registered")
+    db.refresh(new_user)
+    request.session["user_id"] = new_user.id
+    return user_response(new_user)
+
+
+@app.post("/auth/login")
+def login(credentials: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    user = (
+        db.query(models.User)
+        .filter(models.User.email == credentials.email)
+        .first()
+    )
+    if user is None or not verify_password(credentials.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    request.session["user_id"] = user.id
+    return user_response(user)
+
+
+@app.post("/auth/logout")
+def logout(request: Request):
+    request.session.clear()
+    return {"message": "Logged out"}
+
+
+@app.get("/auth/me")
+def current_user(user: models.User = Depends(get_current_user)):
+    return user_response(user)
+
+
 class CourseCreate(BaseModel):
     name: str
     code: str
 
-@app.get("/courses")
+@app.get("/courses", dependencies=[Depends(get_current_user)])
 def list_courses(db: Session = Depends(get_db)):
     return db.query(models.Course).all()
 
@@ -35,8 +166,11 @@ def home():
     return {"message": "Hello, lab tracker!"}
 
 
-@app.post("/courses")
-def create_course(course: CourseCreate, db: Session = Depends(get_db)):
+@app.post("/courses", dependencies=[Depends(require_teacher)])
+def create_course(
+    course: CourseCreate,
+    db: Session = Depends(get_db),
+):
     new_course = models.Course(name=course.name, code=course.code)
     db.add(new_course)
     try:
@@ -55,8 +189,11 @@ class LabCreate(BaseModel):
     course_id: int
 
 
-@app.post("/labs")
-def create_lab(lab: LabCreate, db: Session = Depends(get_db)):
+@app.post("/labs", dependencies=[Depends(require_teacher)])
+def create_lab(
+    lab: LabCreate,
+    db: Session = Depends(get_db),
+):
     new_lab = models.Lab(title=lab.title, deadline=lab.deadline, course_id=lab.course_id)
     db.add(new_lab)
     try:
@@ -68,7 +205,7 @@ def create_lab(lab: LabCreate, db: Session = Depends(get_db)):
     return new_lab
 
 
-@app.get("/labs")
+@app.get("/labs", dependencies=[Depends(get_current_user)])
 def list_labs(db: Session = Depends(get_db)):
     return db.query(models.Lab).all()
 
@@ -77,7 +214,6 @@ def list_labs(db: Session = Depends(get_db)):
 
 class SubmissionCreate(BaseModel):
     lab_id: int
-    student_name: str
     file_or_link: str
 
 
@@ -87,10 +223,15 @@ class SubmissionGrade(BaseModel):
 
 
 @app.post("/submissions")
-def create_submission(sub: SubmissionCreate, db: Session = Depends(get_db)):
+def create_submission(
+    sub: SubmissionCreate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(require_student),
+):
     new_sub = models.Submission(
         lab_id=sub.lab_id,
-        student_name=sub.student_name,
+        student_id=user.id,
+        student_name=user.name,
         file_or_link=sub.file_or_link,
     )
     db.add(new_sub)
@@ -104,12 +245,27 @@ def create_submission(sub: SubmissionCreate, db: Session = Depends(get_db)):
 
 
 @app.get("/submissions")
-def list_submissions(db: Session = Depends(get_db)):
-    return db.query(models.Submission).all()
+def list_submissions(
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    submissions = db.query(models.Submission)
+    if user.role == "student":
+        submissions = submissions.filter(models.Submission.student_id == user.id)
+    elif user.role != "teacher":
+        raise HTTPException(status_code=403, detail="Invalid account role")
+    return submissions.all()
 
 
-@app.patch("/submissions/{submission_id}/grade")
-def grade_submission(submission_id: int, grading: SubmissionGrade, db: Session = Depends(get_db)):
+@app.patch(
+    "/submissions/{submission_id}/grade",
+    dependencies=[Depends(require_teacher)],
+)
+def grade_submission(
+    submission_id: int,
+    grading: SubmissionGrade,
+    db: Session = Depends(get_db),
+):
     sub = db.query(models.Submission).filter(models.Submission.id == submission_id).first()
     if not sub:
         raise HTTPException(status_code=404, detail="Submission not found")
@@ -127,7 +283,11 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 @app.post("/upload")
-def upload_file(file: UploadFile):
+def upload_file(
+    file: UploadFile,
+    user: models.User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
     name = os.path.basename(file.filename or "")
     if os.path.splitext(name)[1].lower() not in ALLOWED:
         raise HTTPException(status_code=400, detail="File type not allowed")
@@ -137,10 +297,38 @@ def upload_file(file: UploadFile):
     saved = f"{uuid.uuid4().hex[:8]}_{name}"
     with open(os.path.join(UPLOAD_DIR, saved), "wb") as out:
         out.write(data)
+    db.add(models.Upload(filename=saved, owner_id=user.id))
+    db.commit()
     return {"url": f"/uploads/{saved}"}
 
 
-app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+@app.get("/uploads/{filename}")
+def download_upload(
+    filename: str,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if os.path.basename(filename) != filename:
+        raise HTTPException(status_code=404, detail="File not found")
+    path = os.path.join(UPLOAD_DIR, filename)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="File not found")
+    if user.role == "student":
+        owned_file = (
+            db.query(models.Upload)
+            .filter(
+                models.Upload.filename == filename,
+                models.Upload.owner_id == user.id,
+            )
+            .first()
+        )
+        if owned_file is None:
+            raise HTTPException(status_code=404, detail="File not found")
+    elif user.role != "teacher":
+        raise HTTPException(status_code=403, detail="Invalid account role")
+    return FileResponse(path)
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/app")

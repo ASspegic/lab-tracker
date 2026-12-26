@@ -8,8 +8,9 @@ and chat messages.
 
 - **Teacher page** (`/teacher`): create courses and labs, open submitted work,
   grade it (0–100) and leave feedback.
-- **Student page** (`/student`): pick a lab, upload a file or paste a link,
-  and view status, grade and feedback by typing your name.
+- **Student page** (`/student`): create an account, pick a lab, upload a file
+  or paste a link, and view status, grade and feedback on their submissions.
+- Signed session-cookie login with separate student and teacher permissions.
 - Uploads: PDF, DOCX, TXT, ZIP, PY, PNG, JPG, up to 10 MB.
 
 ## Tech stack
@@ -22,20 +23,36 @@ Python, FastAPI, SQLAlchemy, SQLite, HTML/CSS/JavaScript, Docker, pytest.
 git clone https://github.com/ASspegic/lab-tracker.git
 cd lab-tracker
 pip install -r requirements.txt
+```
+
+In PowerShell, generate and set the session secret before starting the app:
+
+```powershell
+$env:SESSION_SECRET = python -c "import secrets; print(secrets.token_urlsafe(32))"
 uvicorn main:app --reload
 ```
 
 Open http://127.0.0.1:8000/app. Interactive API docs are at `/docs`.
-The database (`lab_tracker.db`) is created on first run.
+Set a stable `SESSION_SECRET` before starting the server so sessions survive
+restarts. If it is unset, a temporary key is generated and a warning is logged.
+For HTTPS deployments, also set `COOKIE_SECURE=true`.
+
+Create the first teacher account from the project directory with
+`python create_teacher.py`; it prompts for the name, email, and password.
+Students can register at `/student`. Public registration always creates a
+student account.
+The database (`lab_tracker.db`) is created on first run. Existing submissions
+remain visible to teachers, but are not assigned to student accounts.
 
 ### With Docker
 
 ```bash
 docker build -t lab-tracker .
-docker run -p 8000:8000 lab-tracker
+docker run -p 8000:8000 -e SESSION_SECRET="<generated-secret>" lab-tracker
 ```
 
 Data and uploads stay inside the container and are lost if it is removed.
+Mount persistent storage for the database and uploads before deploying.
 
 ## Tests
 
@@ -44,18 +61,25 @@ pip install pytest httpx
 pytest
 ```
 
-Tests use a separate database (`test.db`). The upload test leaves a small file
-in `uploads/`.
+Tests use a separate database (`test.db`).
 
 ## API
 
 | Method | Endpoint | Description |
 |---|---|---|
+| POST | `/auth/register` | Register as a student |
+| POST | `/auth/login` | Sign in |
+| POST | `/auth/logout` | Sign out |
+| GET | `/auth/me` | Get the signed-in account |
 | GET, POST | `/courses` | List or create courses |
 | GET, POST | `/labs` | List or create labs |
 | GET, POST | `/submissions` | List or create submissions |
 | PATCH | `/submissions/{id}/grade` | Set grade and feedback |
 | POST | `/upload` | Upload a file, returns its address |
+
+Course/lab creation and grading require a teacher account. Submitting work and
+uploading files require a student account. Students can only list and download
+their own submissions/files; teachers can review all submissions.
 
 ## Project structure
 
@@ -63,6 +87,8 @@ in `uploads/`.
 main.py        API routes and pages
 models.py      Course, Lab and Submission tables
 database.py    Database connection and foreign key enforcement
+security.py    Password hashing and email normalization
+create_teacher.py  Interactive local teacher-account setup
 test_main.py   Automated tests
 static/        Teacher, student and start pages
 uploads/       Uploaded files (created automatically)
@@ -70,11 +96,9 @@ uploads/       Uploaded files (created automatically)
 
 ## Limitations
 
-- No login: anyone can open either page, see all submissions and files.
 - No editing or deleting from the interface.
 - Deadlines are stored as text and not enforced.
 
 ## Future work
 
-Authentication and roles, delete and edit actions, deadline checks,
-online deployment.
+Delete and edit actions, deadline checks, online deployment.

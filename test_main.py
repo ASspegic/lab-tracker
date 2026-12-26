@@ -4,12 +4,16 @@ Automated tests for the Course Lab Submission Tracker API.
 Run with:  pytest
 """
 
+import uuid
+
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 from main import app, get_db
 from database import Base
+from models import User
+from security import hash_password
 
 # --- Use a separate database just for tests, so real data is never touched ---
 TEST_DATABASE_URL = "sqlite:///./test.db"
@@ -43,7 +47,39 @@ app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 
 
+def login_as_teacher():
+    email = f"teacher-{uuid.uuid4().hex}@example.com"
+    db = TestingSessionLocal()
+    db.add(
+        User(
+            name="Teacher",
+            email=email,
+            password_hash=hash_password("teacher-password"),
+            role="teacher",
+        )
+    )
+    db.commit()
+    db.close()
+    response = client.post(
+        "/auth/login",
+        json={"email": email, "password": "teacher-password"},
+    )
+    assert response.status_code == 200
+    return response.json()
+
+
+def register_student(name="Alice"):
+    email = f"student-{uuid.uuid4().hex}@example.com"
+    response = client.post(
+        "/auth/register",
+        json={"name": name, "email": email, "password": "student-password"},
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
 def test_create_course():
+    login_as_teacher()
     response = client.post("/courses", json={"name": "Databases", "code": "DB101"})
     assert response.status_code == 200
     data = response.json()
@@ -52,18 +88,21 @@ def test_create_course():
 
 
 def test_duplicate_course_code_is_rejected():
+    login_as_teacher()
     client.post("/courses", json={"name": "Networks", "code": "NET101"})
     response = client.post("/courses", json={"name": "Again", "code": "NET101"})
     assert response.status_code == 400
 
 
 def test_list_courses():
+    login_as_teacher()
     response = client.get("/courses")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
 def test_create_lab_with_valid_course():
+    login_as_teacher()
     course = client.post("/courses", json={"name": "Web Dev", "code": "WD101"}).json()
     response = client.post("/labs", json={
         "title": "Lab 1: Setup",
@@ -75,6 +114,7 @@ def test_create_lab_with_valid_course():
 
 
 def test_create_lab_with_invalid_course_is_rejected():
+    login_as_teacher()
     response = client.post("/labs", json={
         "title": "Ghost Lab",
         "deadline": "2026-08-01",
@@ -85,6 +125,7 @@ def test_create_lab_with_invalid_course_is_rejected():
 
 
 def test_create_submission_and_grade_it():
+    login_as_teacher()
     course = client.post("/courses", json={"name": "AI", "code": "AI101"}).json()
     lab = client.post("/labs", json={
         "title": "Lab X",
@@ -92,14 +133,15 @@ def test_create_submission_and_grade_it():
         "course_id": course["id"],
     }).json()
 
+    register_student()
     submission = client.post("/submissions", json={
         "lab_id": lab["id"],
-        "student_name": "Alice",
         "file_or_link": "https://github.com/alice/lab-x",
     }).json()
     assert submission["status"] == "submitted"
     assert submission["grade"] is None
 
+    login_as_teacher()
     graded = client.patch(f"/submissions/{submission['id']}/grade", json={
         "grade": 90,
         "feedback": "Good job",
@@ -111,6 +153,7 @@ def test_create_submission_and_grade_it():
 
 
 def test_grading_nonexistent_submission_returns_404():
+    login_as_teacher()
     response = client.patch("/submissions/999999/grade", json={
         "grade": 100,
         "feedback": "N/A",
@@ -119,13 +162,116 @@ def test_grading_nonexistent_submission_returns_404():
 
 
 def test_grade_above_100_is_rejected():
+    login_as_teacher()
     response = client.patch("/submissions/1/grade", json={"grade": 150, "feedback": "x"})
     assert response.status_code == 422
 
 
 def test_upload_file():
+    login_as_teacher()
+    course = client.post("/courses", json={"name": "Uploads", "code": "UP101"}).json()
+    lab = client.post("/labs", json={
+        "title": "Upload lab",
+        "deadline": "2026-08-01",
+        "course_id": course["id"],
+    }).json()
+    register_student()
     ok = client.post("/upload", files={"file": ("lab.txt", b"hello")})
     assert ok.status_code == 200
+    client.post(
+        "/submissions",
+        json={"lab_id": lab["id"], "file_or_link": ok.json()["url"]},
+    )
     assert client.get(ok.json()["url"]).content == b"hello"
+    upload_name = ok.json()["url"].rsplit("/", 1)[1]
+    other_student = register_student("Other")
+    assert client.get(f"/uploads/{upload_name}").status_code == 404
+    assert other_student["role"] == "student"
     bad = client.post("/upload", files={"file": ("x.html", b"<b>")})
     assert bad.status_code == 400
+
+
+def test_student_registration_does_not_grant_teacher_access():
+    email = f"student-{uuid.uuid4().hex}@example.com"
+    response = client.post(
+        "/auth/register",
+        json={
+            "name": "Alice",
+            "email": email,
+            "password": "student-password",
+            "role": "teacher",
+        },
+    )
+    assert response.status_code == 201
+    user = response.json()
+    assert user["role"] == "student"
+    assert "password_hash" not in user
+    response = client.post("/courses", json={"name": "Nope", "code": "NO101"})
+    assert response.status_code == 403
+
+
+def test_students_only_see_their_own_submissions():
+    login_as_teacher()
+    course = client.post("/courses", json={"name": "Privacy", "code": "PR101"}).json()
+    lab = client.post("/labs", json={
+        "title": "Private lab",
+        "deadline": "2026-08-01",
+        "course_id": course["id"],
+    }).json()
+
+    first_student = register_student("First")
+    client.post(
+        "/submissions",
+        json={"lab_id": lab["id"], "file_or_link": "https://example.com/first"},
+    )
+    register_student("Second")
+    assert client.get("/submissions").json() == []
+
+    login_as_teacher()
+    submissions = client.get("/submissions").json()
+    first_student_submissions = [
+        submission
+        for submission in submissions
+        if submission["student_id"] == first_student["id"]
+    ]
+    assert len(first_student_submissions) == 1
+
+
+def test_legacy_submission_rows_survive_schema_migration():
+    legacy_engine = create_engine("sqlite:///:memory:")
+    with legacy_engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE submissions ("
+                "id INTEGER PRIMARY KEY, student_name VARCHAR, "
+                "lab_id INTEGER, file_or_link VARCHAR, status VARCHAR, "
+                "grade INTEGER, feedback VARCHAR)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO submissions "
+                "(id, student_name, lab_id, file_or_link, status) "
+                "VALUES (1, 'Legacy student', 7, 'old-link', 'submitted')"
+            )
+        )
+
+    from database import migrate_database
+
+    migrate_database(legacy_engine)
+    with legacy_engine.connect() as connection:
+        columns = {column["name"] for column in inspect(connection).get_columns("submissions")}
+        legacy_row = connection.execute(
+            text("SELECT student_name, student_id FROM submissions WHERE id = 1")
+        ).one()
+    legacy_engine.dispose()
+
+    assert "student_id" in columns
+    assert legacy_row == ("Legacy student", None)
+
+
+def test_authentication_required_for_api_and_logout():
+    register_student()
+    assert client.get("/courses").status_code == 200
+    assert client.post("/auth/logout").status_code == 200
+    assert client.get("/courses").status_code == 401

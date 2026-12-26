@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 DATABASE_URL = "sqlite:///./lab_tracker.db"
@@ -15,3 +15,19 @@ def enable_foreign_keys(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+
+
+def migrate_database(target_engine=engine):
+    Base.metadata.create_all(bind=target_engine)
+    with target_engine.begin() as connection:
+        columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("submissions")
+        }
+        if "student_id" not in columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE submissions "
+                    "ADD COLUMN student_id INTEGER REFERENCES users(id)"
+                )
+            )
