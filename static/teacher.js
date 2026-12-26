@@ -4,10 +4,13 @@ async function loadCourses() {
   const courses = await res.json();
   const list = document.getElementById("course-list");
   list.innerHTML = "";
+  const select = document.getElementById("lab-course-id");
+  select.innerHTML = '<option value="">Choose a course</option>';
   courses.forEach((c) => {
     const li = document.createElement("li");
     li.textContent = `#${c.id} — ${c.code}: ${c.name}`;
     list.appendChild(li);
+    select.add(new Option(`${c.code}: ${c.name}`, c.id));
   });
 }
 
@@ -112,27 +115,6 @@ function makeGradeForm(id) {
 
   return form;
 }
-
-document.getElementById("submission-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const lab_id = parseInt(document.getElementById("sub-lab-id").value);
-  const student_name = document.getElementById("sub-student").value;
-  const file_or_link = document.getElementById("sub-link").value;
-
-  const res = await fetch("/submissions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lab_id, student_name, file_or_link }),
-  });
-
-  if (res.ok) {
-    e.target.reset();
-    loadSubmissions();
-  } else {
-    const err = await res.json();
-    alert(err.detail || "Failed to submit");
-  }
-});
 
 // ---- Initial load ----
 loadCourses();

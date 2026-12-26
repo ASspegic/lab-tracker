@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header><h1>Student</h1></header>
+  <main>
+    <section>
+      <h2>Submit a lab</h2>
+      <form id="submission-form">
+        <select id="sub-lab-id" required></select>
+        <input type="text" id="sub-student" placeholder="Your name" required>
+        <input type="text" id="sub-link" placeholder="File / link" required>
+        <button type="submit">Submit lab</button>
+      </form>
+    </section>
+    <section>
+      <h2>My submissions</h2>
+      <form><input type="text" id="my-name" placeholder="Type your name to see your grades"></form>
+      <ul id="my-list"></ul>
+    </section>
+  </main>
+  <script src="/static/student.js"></script>
+</body>
+</html>

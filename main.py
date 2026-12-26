@@ -124,3 +124,14 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 @app.get("/app")
 def serve_frontend():
     return FileResponse("static/index.html")
+
+
+
+@app.get("/teacher")
+def teacher_page():
+    return FileResponse("static/teacher.html")
+
+
+@app.get("/student")
+def student_page():
+    return FileResponse("static/student.html")
