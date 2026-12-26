@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 lab_tracker.db
 venv/
+test.db
