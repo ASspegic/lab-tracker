@@ -1,6 +1,8 @@
-from fastapi import FastAPI, Depends, HTTPException
+import os
+import uuid
+from fastapi import FastAPI, Depends, HTTPException, UploadFile
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from database import engine, Base, SessionLocal
 import models
@@ -80,7 +82,7 @@ class SubmissionCreate(BaseModel):
 
 
 class SubmissionGrade(BaseModel):
-    grade: int
+    grade: int = Field(ge=0, le=100)
     feedback: str
 
 
@@ -119,6 +121,26 @@ def grade_submission(submission_id: int, grading: SubmissionGrade, db: Session =
     return sub
 
 
+UPLOAD_DIR = "uploads"
+ALLOWED = {".pdf", ".docx", ".txt", ".zip", ".py", ".png", ".jpg"}
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+
+@app.post("/upload")
+def upload_file(file: UploadFile):
+    name = os.path.basename(file.filename or "")
+    if os.path.splitext(name)[1].lower() not in ALLOWED:
+        raise HTTPException(status_code=400, detail="File type not allowed")
+    data = file.file.read(10 * 1024 * 1024 + 1)
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File is larger than 10 MB")
+    saved = f"{uuid.uuid4().hex[:8]}_{name}"
+    with open(os.path.join(UPLOAD_DIR, saved), "wb") as out:
+        out.write(data)
+    return {"url": f"/uploads/{saved}"}
+
+
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/app")

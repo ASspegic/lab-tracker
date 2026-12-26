@@ -1,3 +1,9 @@
+// Turn an ID into a readable name
+async function namesById(url, field) {
+  const items = await (await fetch(url)).json();
+  return Object.fromEntries(items.map((i) => [i.id, i[field]]));
+}
+
 // ---- Courses ----
 async function loadCourses() {
   const res = await fetch("/courses");
@@ -38,11 +44,12 @@ document.getElementById("course-form").addEventListener("submit", async (e) => {
 async function loadLabs() {
   const res = await fetch("/labs");
   const labs = await res.json();
+  const courses = await namesById("/courses", "name");
   const list = document.getElementById("lab-list");
   list.innerHTML = "";
   labs.forEach((l) => {
     const li = document.createElement("li");
-    li.textContent = `#${l.id} — ${l.title} (course ${l.course_id}, due ${l.deadline})`;
+    li.textContent = `#${l.id} — ${l.title} (${courses[l.course_id]}, due ${l.deadline})`;
     list.appendChild(li);
   });
 }
@@ -72,19 +79,36 @@ document.getElementById("lab-form").addEventListener("submit", async (e) => {
 async function loadSubmissions() {
   const res = await fetch("/submissions");
   const subs = await res.json();
+  const labs = await namesById("/labs", "title");
   const list = document.getElementById("submission-list");
   list.innerHTML = "";
   subs.forEach((s) => {
     const li = document.createElement("li");
-    li.textContent = `#${s.id} — ${s.student_name} → lab ${s.lab_id} [${s.status}]` +
+    li.textContent = `#${s.id} — ${s.student_name} → ${labs[s.lab_id]} [${s.status}]` +
       (s.grade !== null ? ` — grade: ${s.grade}` : "");
+    li.appendChild(makeWorkLink(s.file_or_link));
     if (s.grade === null) {
       li.appendChild(makeGradeForm(s.id));
     } else if (s.feedback) {
-      li.textContent += ` (${s.feedback})`;
+      li.append(` (${s.feedback})`);
     }
     list.appendChild(li);
   });
+}
+
+// The student's work: clickable if it is a web address or an uploaded file
+function makeWorkLink(work) {
+  const box = document.createElement("div");
+  if (/^(https?:\/\/|\/uploads\/)/.test(work)) {
+    const a = document.createElement("a");
+    a.href = encodeURI(work).replace(/#/g, "%23");
+    a.target = "_blank";
+    a.textContent = work.startsWith("/uploads/") ? `Open file: ${work.slice(18)}` : work;
+    box.appendChild(a);
+  } else {
+    box.textContent = `Work: ${work}`;
+  }
+  return box;
 }
 
 // Small form under each ungraded submission

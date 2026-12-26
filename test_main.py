@@ -116,3 +116,16 @@ def test_grading_nonexistent_submission_returns_404():
         "feedback": "N/A",
     })
     assert response.status_code == 404
+
+
+def test_grade_above_100_is_rejected():
+    response = client.patch("/submissions/1/grade", json={"grade": 150, "feedback": "x"})
+    assert response.status_code == 422
+
+
+def test_upload_file():
+    ok = client.post("/upload", files={"file": ("lab.txt", b"hello")})
+    assert ok.status_code == 200
+    assert client.get(ok.json()["url"]).content == b"hello"
+    bad = client.post("/upload", files={"file": ("x.html", b"<b>")})
+    assert bad.status_code == 400
