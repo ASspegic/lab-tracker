@@ -68,7 +68,7 @@ def login_as_teacher():
     return response.json()
 
 
-def register_student(name="Alice"):
+def register_student(name="Achraf"):
     email = f"student-{uuid.uuid4().hex}@example.com"
     response = client.post(
         "/auth/register",
@@ -136,7 +136,7 @@ def test_create_submission_and_grade_it():
     register_student()
     submission = client.post("/submissions", json={
         "lab_id": lab["id"],
-        "file_or_link": "https://github.com/alice/lab-x",
+        "file_or_link": "https://github.com/achraf/lab-x",
     }).json()
     assert submission["status"] == "submitted"
     assert submission["grade"] is None
@@ -196,7 +196,7 @@ def test_student_registration_does_not_grant_teacher_access():
     response = client.post(
         "/auth/register",
         json={
-            "name": "Alice",
+            "name": "Achraf",
             "email": email,
             "password": "student-password",
             "role": "teacher",
