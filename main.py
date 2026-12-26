@@ -37,7 +37,11 @@ def home():
 def create_course(course: CourseCreate, db: Session = Depends(get_db)):
     new_course = models.Course(name=course.name, code=course.code)
     db.add(new_course)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="course code already exists")
     db.refresh(new_course)
     return new_course
 
@@ -120,5 +124,3 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 @app.get("/app")
 def serve_frontend():
     return FileResponse("static/index.html")
-
-

@@ -16,14 +16,19 @@ document.getElementById("course-form").addEventListener("submit", async (e) => {
   const name = document.getElementById("course-name").value;
   const code = document.getElementById("course-code").value;
 
-  await fetch("/courses", {
+  const res = await fetch("/courses", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name, code }),
   });
 
-  e.target.reset();
-  loadCourses();
+  if (res.ok) {
+    e.target.reset();
+    loadCourses();
+  } else {
+    const err = await res.json();
+    alert(err.detail || "Failed to add course");
+  }
 });
 
 // ---- Labs ----
@@ -70,8 +75,42 @@ async function loadSubmissions() {
     const li = document.createElement("li");
     li.textContent = `#${s.id} — ${s.student_name} → lab ${s.lab_id} [${s.status}]` +
       (s.grade !== null ? ` — grade: ${s.grade}` : "");
+    if (s.grade === null) {
+      li.appendChild(makeGradeForm(s.id));
+    } else if (s.feedback) {
+      li.textContent += ` (${s.feedback})`;
+    }
     list.appendChild(li);
   });
+}
+
+// Small form under each ungraded submission
+function makeGradeForm(id) {
+  const form = document.createElement("form");
+  form.innerHTML = `
+    <input type="number" name="grade" placeholder="Grade" min="0" max="100" required>
+    <input type="text" name="feedback" placeholder="Feedback" required>
+    <button type="submit">Grade</button>`;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const res = await fetch(`/submissions/${id}/grade`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        grade: parseInt(form.elements.grade.value),
+        feedback: form.elements.feedback.value,
+      }),
+    });
+
+    if (res.ok) {
+      loadSubmissions();
+    } else {
+      alert("Failed to save grade");
+    }
+  });
+
+  return form;
 }
 
 document.getElementById("submission-form").addEventListener("submit", async (e) => {

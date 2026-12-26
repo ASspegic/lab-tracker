@@ -24,6 +24,8 @@ def enable_foreign_keys(dbapi_connection, connection_record):
     cursor.close()
 
 
+# Start every test run with empty tables
+Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
 
 
@@ -47,6 +49,12 @@ def test_create_course():
     data = response.json()
     assert data["code"] == "DB101"
     assert "id" in data
+
+
+def test_duplicate_course_code_is_rejected():
+    client.post("/courses", json={"name": "Networks", "code": "NET101"})
+    response = client.post("/courses", json={"name": "Again", "code": "NET101"})
+    assert response.status_code == 400
 
 
 def test_list_courses():

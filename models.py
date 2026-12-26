@@ -12,7 +12,7 @@ class Lab(Base):
     __tablename__ = "labs"
 
     id = Column(Integer, primary_key=True, index=True)
-    title = Column(Integer)
+    title = Column(String)
     deadline = Column(String)
     course_id = Column(Integer, ForeignKey("courses.id"))
 
