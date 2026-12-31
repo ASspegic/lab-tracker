@@ -333,7 +333,8 @@ def download_upload(
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/app")
-def serve_frontend():
+def serve_frontend(request: Request):
+    request.session.clear()
     return FileResponse("static/index.html", headers={"Cache-Control": "no-store"})
 
 

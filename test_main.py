@@ -320,3 +320,13 @@ def test_frontend_pages_are_not_cached():
     for path in ("/app", "/teacher", "/student"):
         response = client.get(path)
         assert response.headers["cache-control"] == "no-store"
+
+
+def test_opening_landing_page_logs_out_user():
+    register_student()
+    assert client.get("/auth/me").status_code == 200
+
+    response = client.get("/app")
+
+    assert response.status_code == 200
+    assert client.get("/auth/me").status_code == 401

@@ -17,7 +17,8 @@ and chat messages.
   or paste a link, and track submission status, grades, and feedback.
 - Responsive interface with clear status badges, accessible form labels, and
   separate entry points for teachers and students (`/app`).
-- Signed session-cookie login with separate student and teacher permissions.
+- Signed session-cookie login with separate student and teacher permissions;
+  returning to the main landing page (`/app`) signs out automatically.
 - Uploads: PDF, DOCX, TXT, ZIP, PY, PNG, JPG, up to 10 MB.
 
 ## Tech stack

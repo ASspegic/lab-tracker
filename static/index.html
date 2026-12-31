@@ -28,7 +28,24 @@
           <p>Submit your work and keep track of grades and teacher feedback.</p>
         </a>
       </div>
+      <p id="logout-message" role="status" hidden>Automatic sign-out failed. Please log out from your dashboard.</p>
     </section>
   </main>
+  <script>
+    window.addEventListener("pageshow", async () => {
+      try {
+        const response = await fetch("/auth/logout", {
+          method: "POST",
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          throw new Error(`Sign-out request failed with status ${response.status}`);
+        }
+      } catch (error) {
+        console.error("Automatic sign-out failed:", error);
+        document.getElementById("logout-message").hidden = false;
+      }
+    });
+  </script>
 </body>
 </html>
