@@ -17,12 +17,43 @@ async function loadMine() {
   const labs = await namesById("/labs", "title");
   const list = document.getElementById("my-list");
   list.innerHTML = "";
+  const graded = subs.filter((submission) => submission.grade !== null).length;
+  document.getElementById("submission-count").textContent = subs.length;
+  document.getElementById("student-pending-count").textContent = subs.length - graded;
+  document.getElementById("graded-count").textContent = graded;
   subs.forEach((s) => {
     const li = document.createElement("li");
-    li.textContent = `${labs[s.lab_id]} [${s.status}]` +
-      (s.grade !== null ? `, grade: ${s.grade} (${s.feedback})` : "");
+    li.className = "list-item";
+    const heading = document.createElement("div");
+    heading.className = "item-heading";
+    const title = document.createElement("h3");
+    title.className = "item-title";
+    title.textContent = labs[s.lab_id] || "Lab";
+    const status = document.createElement("span");
+    status.className = `status${s.status === "graded" ? " status-graded" : ""}`;
+    status.textContent = s.status;
+    heading.append(title, status);
+    li.appendChild(heading);
+    if (s.grade !== null) {
+      const grade = document.createElement("p");
+      grade.className = "item-meta";
+      grade.textContent = `Grade: ${s.grade}`;
+      li.appendChild(grade);
+      if (s.feedback) {
+        const feedback = document.createElement("p");
+        feedback.className = "feedback";
+        feedback.textContent = s.feedback;
+        li.appendChild(feedback);
+      }
+    }
     list.appendChild(li);
   });
+  if (!subs.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-state";
+    empty.textContent = "No submissions yet. Choose a lab above to get started.";
+    list.appendChild(empty);
+  }
 }
 
 document.getElementById("submission-form").addEventListener("submit", async (e) => {

@@ -10,14 +10,25 @@ async function loadCourses() {
   const courses = await res.json();
   const list = document.getElementById("course-list");
   list.innerHTML = "";
+  document.getElementById("course-count").textContent = courses.length;
   const select = document.getElementById("lab-course-id");
   select.innerHTML = '<option value="">Choose a course</option>';
   courses.forEach((c) => {
     const li = document.createElement("li");
-    li.textContent = `#${c.id} — ${c.code}: ${c.name}`;
+    li.className = "list-item";
+    const title = document.createElement("p");
+    title.className = "item-title";
+    title.textContent = c.code;
+    const meta = document.createElement("p");
+    meta.className = "item-meta";
+    meta.textContent = c.name;
+    li.append(title, meta);
     list.appendChild(li);
     select.add(new Option(`${c.code}: ${c.name}`, c.id));
   });
+  if (!courses.length) {
+    list.appendChild(emptyState("No courses yet. Add your first course above."));
+  }
 }
 
 document.getElementById("course-form").addEventListener("submit", async (e) => {
@@ -47,11 +58,22 @@ async function loadLabs() {
   const courses = await namesById("/courses", "name");
   const list = document.getElementById("lab-list");
   list.innerHTML = "";
+  document.getElementById("lab-count").textContent = labs.length;
   labs.forEach((l) => {
     const li = document.createElement("li");
-    li.textContent = `#${l.id} — ${l.title} (${courses[l.course_id]}, due ${l.deadline})`;
+    li.className = "list-item";
+    const title = document.createElement("p");
+    title.className = "item-title";
+    title.textContent = l.title;
+    const meta = document.createElement("p");
+    meta.className = "item-meta";
+    meta.textContent = `${courses[l.course_id] || "Course"} · Due ${l.deadline}`;
+    li.append(title, meta);
     list.appendChild(li);
   });
+  if (!labs.length) {
+    list.appendChild(emptyState("No labs yet. Add a lab to start collecting work."));
+  }
 }
 
 document.getElementById("lab-form").addEventListener("submit", async (e) => {
@@ -82,28 +104,65 @@ async function loadSubmissions() {
   const labs = await namesById("/labs", "title");
   const list = document.getElementById("submission-list");
   list.innerHTML = "";
+  document.getElementById("pending-count").textContent =
+    subs.filter((submission) => submission.grade === null).length;
   subs.forEach((s) => {
     const li = document.createElement("li");
-    li.textContent = `#${s.id} — ${s.student_name} → ${labs[s.lab_id]} [${s.status}]` +
-      (s.grade !== null ? ` — grade: ${s.grade}` : "");
+    li.className = "list-item";
+    const heading = document.createElement("div");
+    heading.className = "item-heading";
+    const title = document.createElement("h3");
+    title.className = "item-title";
+    title.textContent = s.student_name || "Student";
+    const status = document.createElement("span");
+    status.className = `status${s.status === "graded" ? " status-graded" : ""}`;
+    status.textContent = s.status;
+    heading.append(title, status);
+    const lab = document.createElement("p");
+    lab.className = "item-meta";
+    lab.textContent = labs[s.lab_id] || "Lab";
+    li.append(heading, lab);
     li.appendChild(makeWorkLink(s.file_or_link));
     if (s.grade === null) {
       li.appendChild(makeGradeForm(s.id));
-    } else if (s.feedback) {
-      li.append(` (${s.feedback})`);
+    } else {
+      const result = document.createElement("p");
+      result.className = "item-meta";
+      result.textContent = `Grade: ${s.grade}`;
+      li.appendChild(result);
+      if (s.feedback) {
+        const feedback = document.createElement("p");
+        feedback.className = "feedback";
+        feedback.textContent = s.feedback;
+        li.appendChild(feedback);
+      }
     }
     list.appendChild(li);
   });
+  if (!subs.length) {
+    list.appendChild(emptyState("No student submissions yet."));
+  }
+}
+
+function emptyState(message) {
+  const item = document.createElement("li");
+  item.className = "empty-state";
+  item.textContent = message;
+  return item;
 }
 
 // The student's work: clickable if it is a web address or an uploaded file
 function makeWorkLink(work) {
   const box = document.createElement("div");
+  box.className = "item-meta";
   if (/^(https?:\/\/|\/uploads\/)/.test(work)) {
     const a = document.createElement("a");
     a.href = encodeURI(work).replace(/#/g, "%23");
     a.target = "_blank";
-    a.textContent = work.startsWith("/uploads/") ? `Open file: ${work.slice(18)}` : work;
+    a.rel = "noopener noreferrer";
+    a.textContent = work.startsWith("/uploads/")
+      ? `Open file: ${work.slice("/uploads/".length)}`
+      : work;
     box.appendChild(a);
   } else {
     box.textContent = `Work: ${work}`;
@@ -114,10 +173,17 @@ function makeWorkLink(work) {
 // Small form under each ungraded submission
 function makeGradeForm(id) {
   const form = document.createElement("form");
+  form.className = "grade-form";
   form.innerHTML = `
-    <input type="number" name="grade" placeholder="Grade" min="0" max="100" required>
-    <input type="text" name="feedback" placeholder="Feedback" required>
-    <button type="submit">Grade</button>`;
+    <div class="form-field">
+      <label for="grade-${id}">Grade (0–100)</label>
+      <input id="grade-${id}" type="number" name="grade" min="0" max="100" required>
+    </div>
+    <div class="form-field">
+      <label for="feedback-${id}">Feedback</label>
+      <input id="feedback-${id}" type="text" name="feedback" required>
+    </div>
+    <button type="submit">Save grade</button>`;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

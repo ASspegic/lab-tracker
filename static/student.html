@@ -3,45 +3,84 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Student</title>
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Student portal | Lab Tracker</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header>
-    <h1>Student</h1>
-    <span id="current-user"></span>
-    <button id="logout-button" type="button" hidden>Log out</button>
+  <header class="site-header">
+    <a class="brand" href="/app">Lab Tracker</a>
+    <div class="header-actions">
+      <span class="current-user" id="current-user"></span>
+      <button class="secondary" id="logout-button" type="button" hidden>Log out</button>
+    </div>
   </header>
   <main>
-    <section id="auth-panel">
-      <h2>Sign in</h2>
+    <section class="auth-panel" id="auth-panel">
+      <p class="eyebrow">Student portal</p>
+      <h2>Welcome back</h2>
       <form id="login-form">
-        <input id="login-email" type="email" placeholder="Email" required>
-        <input id="login-password" type="password" placeholder="Password" required>
+        <div class="form-field">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" autocomplete="username" required>
+        </div>
+        <div class="form-field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </div>
         <button type="submit">Sign in</button>
       </form>
       <p id="auth-message" role="status"></p>
       <h2>Create a student account</h2>
       <form id="register-form">
-        <input id="register-name" type="text" placeholder="Your name" required maxlength="100">
-        <input id="register-email" type="email" placeholder="Email" required>
-        <input id="register-password" type="password" placeholder="Password (8+ characters)" required minlength="8">
+        <div class="form-field">
+          <label for="register-name">Name</label>
+          <input id="register-name" type="text" autocomplete="name" required maxlength="100">
+        </div>
+        <div class="form-field">
+          <label for="register-email">Email</label>
+          <input id="register-email" type="email" autocomplete="email" required>
+        </div>
+        <div class="form-field">
+          <label for="register-password">Password (8+ characters)</label>
+          <input id="register-password" type="password" autocomplete="new-password" required minlength="8">
+        </div>
         <button type="submit">Register</button>
       </form>
     </section>
     <div id="app-content" hidden>
+      <div class="page-intro">
+        <p class="eyebrow">Student portal</p>
+        <h1>Your lab work</h1>
+        <p class="muted">Submit work and check your grades and feedback in one place.</p>
+      </div>
+      <div class="summary-grid" aria-label="Submission summary">
+        <div class="summary-card"><span class="summary-label">Submissions</span><span class="summary-value" id="submission-count">0</span></div>
+        <div class="summary-card"><span class="summary-label">Awaiting grading</span><span class="summary-value" id="student-pending-count">0</span></div>
+        <div class="summary-card"><span class="summary-label">Graded</span><span class="summary-value" id="graded-count">0</span></div>
+      </div>
       <section>
         <h2>Submit a lab</h2>
+        <p class="muted">Choose a lab and submit a file or a link to your work.</p>
         <form id="submission-form">
-          <select id="sub-lab-id" required></select>
-          <input type="file" id="sub-file">
-          <input type="text" id="sub-link" placeholder="or paste a link">
+          <div class="form-field">
+            <label for="sub-lab-id">Lab</label>
+            <select id="sub-lab-id" required></select>
+          </div>
+          <div class="form-field">
+            <label for="sub-file">Upload a file</label>
+            <input type="file" id="sub-file">
+          </div>
+          <div class="form-field">
+            <label for="sub-link">Or paste a link</label>
+            <input type="url" id="sub-link" placeholder="https://">
+          </div>
           <button type="submit">Submit lab</button>
         </form>
       </section>
       <section>
         <h2>My submissions</h2>
-        <ul id="my-list"></ul>
+        <ul class="list" id="my-list"></ul>
       </section>
     </div>
   </main>

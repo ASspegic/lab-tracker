@@ -6,10 +6,13 @@ and chat messages.
 
 ## Features
 
-- **Teacher page** (`/teacher`): create courses and labs, open submitted work,
-  grade it (0–100) and leave feedback.
-- **Student page** (`/student`): create an account, pick a lab, upload a file
-  or paste a link, and view status, grade and feedback on their submissions.
+- **Teacher dashboard** (`/teacher`): create courses and labs, see an overview
+  of courses, labs, and submissions awaiting grading, open submitted work,
+  grade it (0–100), and leave feedback.
+- **Student portal** (`/student`): create an account, pick a lab, upload a file
+  or paste a link, and track submission status, grades, and feedback.
+- Responsive interface with clear status badges, accessible form labels, and
+  separate entry points for teachers and students (`/app`).
 - Signed session-cookie login with separate student and teacher permissions.
 - Uploads: PDF, DOCX, TXT, ZIP, PY, PNG, JPG, up to 10 MB.
 
@@ -32,7 +35,8 @@ $env:SESSION_SECRET = python -c "import secrets; print(secrets.token_urlsafe(32)
 uvicorn main:app --reload
 ```
 
-Open http://127.0.0.1:8000/app. Interactive API docs are at `/docs`.
+Open http://127.0.0.1:8000/app for the landing page. Interactive API docs are
+at `/docs`.
 Set a stable `SESSION_SECRET` before starting the server so sessions survive
 restarts. If it is unset, a temporary key is generated and a warning is logged.
 For HTTPS deployments, also set `COOKIE_SECURE=true`.

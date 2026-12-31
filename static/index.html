@@ -3,15 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Course Lab Submission Tracker</title>
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Lab Tracker | Course work, organized</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header><h1>Course Lab Submission Tracker</h1></header>
+  <header class="site-header">
+    <p class="brand">Lab Tracker</p>
+    <a href="#get-started">Get started</a>
+  </header>
   <main>
-    <section>
-      <p><a href="/teacher">I am a teacher</a></p>
-      <p><a href="/student">I am a student</a></p>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Course work, organized</p>
+        <h1>Lab submissions, all in one place.</h1>
+        <p>Keep assignments, submissions, grades, and feedback together—so students know what’s next and teachers can focus on reviewing work.</p>
+      </div>
+      <div class="role-grid" id="get-started">
+        <a class="role-card" href="/teacher">
+          <h2>Teacher sign in <span aria-hidden="true">→</span></h2>
+          <p>Create courses and labs, review student work, and share grades and feedback.</p>
+        </a>
+        <a class="role-card" href="/student">
+          <h2>Student portal <span aria-hidden="true">→</span></h2>
+          <p>Submit your work and keep track of grades and teacher feedback.</p>
+        </a>
+      </div>
     </section>
   </main>
 </body>

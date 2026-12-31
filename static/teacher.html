@@ -3,48 +3,86 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Teacher</title>
+  <meta name="theme-color" content="#f4f7fb">
+  <title>Teacher dashboard | Lab Tracker</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header>
-    <h1>Teacher</h1>
-    <span id="current-user"></span>
-    <button id="logout-button" type="button" hidden>Log out</button>
+  <header class="site-header">
+    <a class="brand" href="/app">Lab Tracker</a>
+    <div class="header-actions">
+      <span class="current-user" id="current-user"></span>
+      <button class="secondary" id="logout-button" type="button" hidden>Log out</button>
+    </div>
   </header>
   <main>
-    <section id="auth-panel">
+    <section class="auth-panel" id="auth-panel">
+      <p class="eyebrow">Teacher portal</p>
       <h2>Teacher sign in</h2>
       <form id="login-form">
-        <input id="login-email" type="email" placeholder="Email" required>
-        <input id="login-password" type="password" placeholder="Password" required>
+        <div class="form-field">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" autocomplete="username" required>
+        </div>
+        <div class="form-field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+        </div>
         <button type="submit">Sign in</button>
       </form>
       <p id="auth-message" role="status"></p>
     </section>
     <div id="app-content" hidden>
-      <section>
-        <h2>Courses</h2>
-        <form id="course-form">
-          <input type="text" id="course-name" placeholder="Course name" required>
-          <input type="text" id="course-code" placeholder="Code (e.g. SE201)" required>
-          <button type="submit">Add Course</button>
-        </form>
-        <ul id="course-list"></ul>
-      </section>
-      <section>
-        <h2>Labs</h2>
-        <form id="lab-form">
-          <input type="text" id="lab-title" placeholder="Lab title" required>
-          <input type="text" id="lab-deadline" placeholder="Deadline (e.g. 2026-07-25)" required>
-          <select id="lab-course-id" required></select>
-          <button type="submit">Add Lab</button>
-        </form>
-        <ul id="lab-list"></ul>
-      </section>
+      <div class="page-intro">
+        <p class="eyebrow">Teacher portal</p>
+        <h1>Your teaching overview</h1>
+        <p class="muted">Manage courses and labs, then review the latest student work.</p>
+      </div>
+      <div class="summary-grid" aria-label="Teaching summary">
+        <div class="summary-card"><span class="summary-label">Courses</span><span class="summary-value" id="course-count">0</span></div>
+        <div class="summary-card"><span class="summary-label">Labs</span><span class="summary-value" id="lab-count">0</span></div>
+        <div class="summary-card"><span class="summary-label">Awaiting grading</span><span class="summary-value" id="pending-count">0</span></div>
+      </div>
+      <div class="management-grid">
+        <section>
+          <h2>Courses</h2>
+          <form id="course-form">
+            <div class="form-field">
+              <label for="course-name">Course name</label>
+              <input type="text" id="course-name" required>
+            </div>
+            <div class="form-field">
+              <label for="course-code">Course code</label>
+              <input type="text" id="course-code" placeholder="e.g. SE201" required>
+            </div>
+            <button type="submit">Add course</button>
+          </form>
+          <ul class="list" id="course-list"></ul>
+        </section>
+        <section>
+          <h2>Labs</h2>
+          <form id="lab-form">
+            <div class="form-field">
+              <label for="lab-title">Lab title</label>
+              <input type="text" id="lab-title" required>
+            </div>
+            <div class="form-field">
+              <label for="lab-deadline">Deadline</label>
+              <input type="date" id="lab-deadline" required>
+            </div>
+            <div class="form-field">
+              <label for="lab-course-id">Course</label>
+              <select id="lab-course-id" required></select>
+            </div>
+            <button type="submit">Add lab</button>
+          </form>
+          <ul class="list" id="lab-list"></ul>
+        </section>
+      </div>
       <section>
         <h2>Submissions</h2>
-        <ul id="submission-list"></ul>
+        <p class="muted">Review student work and leave a grade with feedback.</p>
+        <ul class="list" id="submission-list"></ul>
       </section>
     </div>
   </main>
