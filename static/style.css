@@ -136,7 +136,10 @@ h3 { margin-bottom: 0.25rem; }
 
 section { padding: 1.4rem; margin-bottom: 1.25rem; }
 
-.auth-panel { max-width: 620px; }
+.auth-panel {
+  max-width: 620px;
+  margin-inline: auto;
+}
 .auth-panel h2:not(:first-child) { margin-top: 2rem; }
 
 .summary-grid {
