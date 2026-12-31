@@ -102,46 +102,62 @@ async function loadSubmissions() {
   const res = await fetch("/submissions");
   const subs = await res.json();
   const labs = await namesById("/labs", "title");
-  const list = document.getElementById("submission-list");
-  list.innerHTML = "";
-  document.getElementById("pending-count").textContent =
-    subs.filter((submission) => submission.grade === null).length;
-  subs.forEach((s) => {
-    const li = document.createElement("li");
-    li.className = "list-item";
-    const heading = document.createElement("div");
-    heading.className = "item-heading";
-    const title = document.createElement("h3");
-    title.className = "item-title";
-    title.textContent = s.student_name || "Student";
-    const status = document.createElement("span");
-    status.className = `status${s.status === "graded" ? " status-graded" : ""}`;
-    status.textContent = s.status;
-    heading.append(title, status);
-    const lab = document.createElement("p");
-    lab.className = "item-meta";
-    lab.textContent = labs[s.lab_id] || "Lab";
-    li.append(heading, lab);
-    li.appendChild(makeWorkLink(s.file_or_link));
-    if (s.grade === null) {
-      li.appendChild(makeGradeForm(s.id));
-    } else {
-      li.appendChild(createGradeResult(s.grade, s.grade_scale));
-      if (s.feedback) {
-        const feedback = document.createElement("p");
-        feedback.className = "feedback";
-        feedback.textContent = s.feedback;
-        li.appendChild(feedback);
-      }
-      if (s.grade_scale !== 5) {
-        li.appendChild(makeGradeForm(s.id, true));
-      }
-    }
-    list.appendChild(li);
-  });
-  if (!subs.length) {
-    list.appendChild(emptyState("No student submissions yet."));
+  const newestFirst = [...subs].sort((first, second) => second.id - first.id);
+  const ungraded = newestFirst.filter((submission) => submission.grade === null);
+  const graded = newestFirst.filter((submission) => submission.grade !== null);
+  const ungradedList = document.getElementById("ungraded-submission-list");
+  const gradedList = document.getElementById("graded-submission-list");
+
+  document.getElementById("pending-count").textContent = ungraded.length;
+  document.getElementById("ungraded-count").textContent = ungraded.length;
+  document.getElementById("graded-count").textContent = graded.length;
+  ungradedList.replaceChildren(...ungraded.map((submission) =>
+    renderSubmission(submission, labs[submission.lab_id])));
+  gradedList.replaceChildren(...graded.map((submission) =>
+    renderSubmission(submission, labs[submission.lab_id])));
+
+  if (!ungraded.length) {
+    ungradedList.appendChild(emptyState("Nothing waiting for grading."));
   }
+  if (!graded.length) {
+    gradedList.appendChild(emptyState("No graded submissions yet."));
+  }
+}
+
+function renderSubmission(submission, labTitle) {
+  const item = document.createElement("li");
+  item.className = "list-item";
+  const heading = document.createElement("div");
+  heading.className = "item-heading";
+  const title = document.createElement("h3");
+  title.className = "item-title";
+  title.textContent = submission.student_name || "Student";
+  const status = document.createElement("span");
+  status.className =
+    `status${submission.status === "graded" ? " status-graded" : ""}`;
+  status.textContent = submission.status;
+  heading.append(title, status);
+  const lab = document.createElement("p");
+  lab.className = "item-meta";
+  lab.textContent = labTitle || "Lab";
+  item.append(heading, lab, makeWorkLink(submission.file_or_link));
+
+  if (submission.grade === null) {
+    item.appendChild(makeGradeForm(submission.id));
+  } else {
+    item.appendChild(createGradeResult(submission.grade, submission.grade_scale));
+    if (submission.feedback) {
+      const feedback = document.createElement("p");
+      feedback.className = "feedback";
+      feedback.textContent = submission.feedback;
+      item.appendChild(feedback);
+    }
+    if (submission.grade_scale !== 5) {
+      item.appendChild(makeGradeForm(submission.id, true));
+    }
+  }
+
+  return item;
 }
 
 function emptyState(message) {

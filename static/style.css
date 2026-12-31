@@ -171,6 +171,35 @@ section { padding: 1.4rem; margin-bottom: 1.25rem; }
 .management-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .management-grid section { min-width: 0; }
 
+.submission-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.submission-group { min-width: 0; }
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+  font-size: 1rem;
+}
+
+.section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #e8f0ff;
+  color: #2457a6;
+  font-size: 0.8rem;
+}
+
 form {
   display: flex;
   flex-wrap: wrap;
@@ -340,6 +369,7 @@ button.secondary:hover { background: #f1f5f9; }
 @media (max-width: 700px) {
   main { padding-top: 1.5rem; }
   .management-grid { grid-template-columns: 1fr; }
+  .submission-columns { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 520px) {
