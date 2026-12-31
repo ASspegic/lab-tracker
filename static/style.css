@@ -261,6 +261,7 @@ button, .button-link {
 button:hover, .button-link:hover { background: #173f9a; color: #fff; }
 button.secondary { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
 button.secondary:hover { background: #f1f5f9; }
+.show-more { margin-top: 0.8rem; }
 
 .list {
   display: grid;

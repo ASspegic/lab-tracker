@@ -7,10 +7,12 @@ and chat messages.
 ## Features
 
 - **Teacher dashboard** (`/teacher`): create courses and labs, see an overview
-  of courses, labs, and submissions awaiting grading. Ungraded submissions
-  appear newest first, separately from graded work. Open submitted work, grade
-  it on a 0–5 scale, and leave feedback. Scores of 3–5 pass; scores of 0–2
-  fail (5 Excellent, 4 Good, 3 Acceptable).
+  of courses, labs, and submissions awaiting grading. Course and lab lists
+  show the newest item first, with a control to expand them. They come
+  before submissions; ungraded submissions appear newest first, separately
+  from graded work. Open submitted work, grade it on a 0–5 scale, and leave
+  feedback. Scores of 3–5 pass; scores of 0–2 fail (5 Excellent, 4 Good,
+  3 Acceptable).
 - **Student portal** (`/student`): create an account, pick a lab, upload a file
   or paste a link, and track submission status, grades, and feedback.
 - Responsive interface with clear status badges, accessible form labels, and

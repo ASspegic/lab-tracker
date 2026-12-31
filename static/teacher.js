@@ -4,31 +4,58 @@ async function namesById(url, field) {
   return Object.fromEntries(items.map((i) => [i.id, i[field]]));
 }
 
+const LIST_PREVIEW_LIMIT = 1;
+
+function renderExpandableList(items, list, button, emptyMessage, renderItem) {
+  let expanded = false;
+
+  function render() {
+    const visibleItems = expanded ? items : items.slice(0, LIST_PREVIEW_LIMIT);
+    const children = visibleItems.length
+      ? visibleItems.map(renderItem)
+      : [emptyState(emptyMessage)];
+    list.replaceChildren(...children);
+    button.hidden = items.length <= LIST_PREVIEW_LIMIT;
+    button.textContent = expanded ? "Show less" : "Show more";
+    button.setAttribute("aria-expanded", String(expanded));
+  }
+
+  button.onclick = () => {
+    expanded = !expanded;
+    render();
+  };
+  render();
+}
+
 // ---- Courses ----
 async function loadCourses() {
   const res = await fetch("/courses");
-  const courses = await res.json();
+  const courses = (await res.json()).sort((first, second) => second.id - first.id);
   const list = document.getElementById("course-list");
-  list.innerHTML = "";
   document.getElementById("course-count").textContent = courses.length;
   const select = document.getElementById("lab-course-id");
   select.innerHTML = '<option value="">Choose a course</option>';
   courses.forEach((c) => {
-    const li = document.createElement("li");
-    li.className = "list-item";
-    const title = document.createElement("p");
-    title.className = "item-title";
-    title.textContent = c.code;
-    const meta = document.createElement("p");
-    meta.className = "item-meta";
-    meta.textContent = c.name;
-    li.append(title, meta);
-    list.appendChild(li);
     select.add(new Option(`${c.code}: ${c.name}`, c.id));
   });
-  if (!courses.length) {
-    list.appendChild(emptyState("No courses yet. Add your first course above."));
-  }
+  renderExpandableList(
+    courses,
+    list,
+    document.getElementById("course-show-more"),
+    "No courses yet. Add your first course above.",
+    (c) => {
+      const li = document.createElement("li");
+      li.className = "list-item";
+      const title = document.createElement("p");
+      title.className = "item-title";
+      title.textContent = c.code;
+      const meta = document.createElement("p");
+      meta.className = "item-meta";
+      meta.textContent = c.name;
+      li.append(title, meta);
+      return li;
+    },
+  );
 }
 
 document.getElementById("course-form").addEventListener("submit", async (e) => {
@@ -54,26 +81,28 @@ document.getElementById("course-form").addEventListener("submit", async (e) => {
 // ---- Labs ----
 async function loadLabs() {
   const res = await fetch("/labs");
-  const labs = await res.json();
+  const labs = (await res.json()).sort((first, second) => second.id - first.id);
   const courses = await namesById("/courses", "name");
   const list = document.getElementById("lab-list");
-  list.innerHTML = "";
   document.getElementById("lab-count").textContent = labs.length;
-  labs.forEach((l) => {
-    const li = document.createElement("li");
-    li.className = "list-item";
-    const title = document.createElement("p");
-    title.className = "item-title";
-    title.textContent = l.title;
-    const meta = document.createElement("p");
-    meta.className = "item-meta";
-    meta.textContent = `${courses[l.course_id] || "Course"} · Due ${l.deadline}`;
-    li.append(title, meta);
-    list.appendChild(li);
-  });
-  if (!labs.length) {
-    list.appendChild(emptyState("No labs yet. Add a lab to start collecting work."));
-  }
+  renderExpandableList(
+    labs,
+    list,
+    document.getElementById("lab-show-more"),
+    "No labs yet. Add a lab to start collecting work.",
+    (l) => {
+      const li = document.createElement("li");
+      li.className = "list-item";
+      const title = document.createElement("p");
+      title.className = "item-title";
+      title.textContent = l.title;
+      const meta = document.createElement("p");
+      meta.className = "item-meta";
+      meta.textContent = `${courses[l.course_id] || "Course"} · Due ${l.deadline}`;
+      li.append(title, meta);
+      return li;
+    },
+  );
 }
 
 document.getElementById("lab-form").addEventListener("submit", async (e) => {
