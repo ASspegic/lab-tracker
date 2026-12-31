@@ -31,3 +31,10 @@ def migrate_database(target_engine=engine):
                     "ADD COLUMN student_id INTEGER REFERENCES users(id)"
                 )
             )
+        if "grade_scale" not in columns:
+            connection.execute(
+                text(
+                    "ALTER TABLE submissions "
+                    "ADD COLUMN grade_scale INTEGER NOT NULL DEFAULT 100"
+                )
+            )

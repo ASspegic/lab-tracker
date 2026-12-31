@@ -49,4 +49,5 @@ class Submission(Base):
     file_or_link = Column(String)
     status = Column(String, default="submitted")
     grade = Column(Integer, nullable=True)
+    grade_scale = Column(Integer, nullable=False, default=5)
     feedback = Column(String, nullable=True)

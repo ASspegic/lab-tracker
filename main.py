@@ -218,7 +218,7 @@ class SubmissionCreate(BaseModel):
 
 
 class SubmissionGrade(BaseModel):
-    grade: int = Field(ge=0, le=100)
+    grade: int = Field(ge=0, le=5, strict=True)
     feedback: str
 
 
@@ -270,6 +270,7 @@ def grade_submission(
     if not sub:
         raise HTTPException(status_code=404, detail="Submission not found")
     sub.grade = grading.grade
+    sub.grade_scale = 5
     sub.feedback = grading.feedback
     sub.status = "graded"
     db.commit()
@@ -333,15 +334,15 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/app")
 def serve_frontend():
-    return FileResponse("static/index.html")
+    return FileResponse("static/index.html", headers={"Cache-Control": "no-store"})
 
 
 
 @app.get("/teacher")
 def teacher_page():
-    return FileResponse("static/teacher.html")
+    return FileResponse("static/teacher.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/student")
 def student_page():
-    return FileResponse("static/student.html")
+    return FileResponse("static/student.html", headers={"Cache-Control": "no-store"})

@@ -126,15 +126,15 @@ async function loadSubmissions() {
     if (s.grade === null) {
       li.appendChild(makeGradeForm(s.id));
     } else {
-      const result = document.createElement("p");
-      result.className = "item-meta";
-      result.textContent = `Grade: ${s.grade}`;
-      li.appendChild(result);
+      li.appendChild(createGradeResult(s.grade, s.grade_scale));
       if (s.feedback) {
         const feedback = document.createElement("p");
         feedback.className = "feedback";
         feedback.textContent = s.feedback;
         li.appendChild(feedback);
+      }
+      if (s.grade_scale !== 5) {
+        li.appendChild(makeGradeForm(s.id, true));
       }
     }
     list.appendChild(li);
@@ -171,13 +171,22 @@ function makeWorkLink(work) {
 }
 
 // Small form under each ungraded submission
-function makeGradeForm(id) {
+function makeGradeForm(id, isLegacy = false) {
   const form = document.createElement("form");
   form.className = "grade-form";
   form.innerHTML = `
+    ${isLegacy ? '<p class="item-meta">Enter a new score on the 0–5 scale to replace this legacy grade.</p>' : ""}
     <div class="form-field">
-      <label for="grade-${id}">Grade (0–100)</label>
-      <input id="grade-${id}" type="number" name="grade" min="0" max="100" required>
+      <label for="grade-${id}">Grade (0–5)</label>
+      <select id="grade-${id}" name="grade" required>
+        <option value="">Choose a score</option>
+        <option value="5">5 — Excellent (Pass)</option>
+        <option value="4">4 — Good (Pass)</option>
+        <option value="3">3 — Acceptable (Pass)</option>
+        <option value="2">2 — Fail</option>
+        <option value="1">1 — Fail</option>
+        <option value="0">0 — Fail</option>
+      </select>
     </div>
     <div class="form-field">
       <label for="feedback-${id}">Feedback</label>

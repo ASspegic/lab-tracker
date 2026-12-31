@@ -273,8 +273,46 @@ button.secondary:hover { background: #f1f5f9; }
 }
 
 .status-graded {
-  background: #e6f5eb;
-  color: #21663a;
+  background: #e8f0ff;
+  color: #2457a6;
+}
+
+.grade-result {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 0.6rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.grade-excellent {
+  background: #dff3e5;
+  color: #176334;
+}
+
+.grade-good {
+  background: #fff2c2;
+  color: #765700;
+}
+
+.grade-acceptable {
+  background: #ffead7;
+  color: #9a4d00;
+}
+
+.grade-failed {
+  background: #fde2e2;
+  color: #a12121;
+}
+
+.grade-legacy {
+  background: #eef2f6;
+  color: #52647d;
 }
 
 .grade-form { margin: 0.8rem 0 0; }

@@ -8,7 +8,8 @@ and chat messages.
 
 - **Teacher dashboard** (`/teacher`): create courses and labs, see an overview
   of courses, labs, and submissions awaiting grading, open submitted work,
-  grade it (0–100), and leave feedback.
+  grade it on a 0–5 scale, and leave feedback. Scores of 3–5 pass; scores of
+  0–2 fail (5 Excellent, 4 Good, 3 Acceptable).
 - **Student portal** (`/student`): create an account, pick a lab, upload a file
   or paste a link, and track submission status, grades, and feedback.
 - Responsive interface with clear status badges, accessible form labels, and
@@ -47,6 +48,8 @@ Students can register at `/student`. Public registration always creates a
 student account.
 The database (`lab_tracker.db`) is created on first run. Existing submissions
 remain visible to teachers, but are not assigned to student accounts.
+Grades saved on the previous 0–100 scale are preserved as legacy grades; they
+are not converted automatically and can be replaced with a new 0–5 grade.
 
 ### With Docker
 

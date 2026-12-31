@@ -80,3 +80,34 @@ async function setupAuth(expectedRole, allowRegistration) {
 
   return showSession();
 }
+
+function createGradeResult(grade, gradeScale) {
+  const result = document.createElement("span");
+  result.className = "grade-result";
+
+  if (gradeScale !== 5) {
+    result.classList.add("grade-legacy");
+    result.textContent = `Legacy grade: ${grade}/100 (not converted)`;
+    return result;
+  }
+
+  const labels = {
+    0: ["Fail", "grade-failed"],
+    1: ["Fail", "grade-failed"],
+    2: ["Fail", "grade-failed"],
+    3: ["Acceptable · Pass", "grade-acceptable"],
+    4: ["Good · Pass", "grade-good"],
+    5: ["Excellent · Pass", "grade-excellent"],
+  };
+  const gradeDetails = labels[grade];
+
+  if (!gradeDetails) {
+    result.classList.add("grade-legacy");
+    result.textContent = `Unrecognized grade: ${grade}`;
+    return result;
+  }
+
+  result.classList.add(gradeDetails[1]);
+  result.textContent = `${grade} · ${gradeDetails[0]}`;
+  return result;
+}

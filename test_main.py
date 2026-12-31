@@ -143,27 +143,63 @@ def test_create_submission_and_grade_it():
 
     login_as_teacher()
     graded = client.patch(f"/submissions/{submission['id']}/grade", json={
-        "grade": 90,
+        "grade": 5,
         "feedback": "Good job",
     })
     assert graded.status_code == 200
     graded_data = graded.json()
-    assert graded_data["grade"] == 90
+    assert graded_data["grade"] == 5
+    assert graded_data["grade_scale"] == 5
     assert graded_data["status"] == "graded"
+
+
+def test_zero_grade_is_valid():
+    login_as_teacher()
+    course = client.post("/courses", json={"name": "Basics", "code": "BA101"}).json()
+    lab = client.post("/labs", json={
+        "title": "Fundamentals",
+        "deadline": "2026-08-05",
+        "course_id": course["id"],
+    }).json()
+    register_student()
+    submission = client.post("/submissions", json={
+        "lab_id": lab["id"],
+        "file_or_link": "https://example.com/work",
+    }).json()
+    login_as_teacher()
+    response = client.patch(f"/submissions/{submission['id']}/grade", json={
+        "grade": 0,
+        "feedback": "Please improve",
+    })
+    assert response.status_code == 200
+    assert response.json()["grade"] == 0
+    assert response.json()["grade_scale"] == 5
 
 
 def test_grading_nonexistent_submission_returns_404():
     login_as_teacher()
     response = client.patch("/submissions/999999/grade", json={
-        "grade": 100,
+        "grade": 5,
         "feedback": "N/A",
     })
     assert response.status_code == 404
 
 
-def test_grade_above_100_is_rejected():
+def test_grade_above_5_is_rejected():
     login_as_teacher()
-    response = client.patch("/submissions/1/grade", json={"grade": 150, "feedback": "x"})
+    response = client.patch("/submissions/1/grade", json={"grade": 6, "feedback": "x"})
+    assert response.status_code == 422
+
+
+def test_negative_grade_is_rejected():
+    login_as_teacher()
+    response = client.patch("/submissions/1/grade", json={"grade": -1, "feedback": "x"})
+    assert response.status_code == 422
+
+
+def test_fractional_grade_is_rejected():
+    login_as_teacher()
+    response = client.patch("/submissions/1/grade", json={"grade": 3.5, "feedback": "x"})
     assert response.status_code == 422
 
 
@@ -251,8 +287,8 @@ def test_legacy_submission_rows_survive_schema_migration():
         connection.execute(
             text(
                 "INSERT INTO submissions "
-                "(id, student_name, lab_id, file_or_link, status) "
-                "VALUES (1, 'Legacy student', 7, 'old-link', 'submitted')"
+                "(id, student_name, lab_id, file_or_link, status, grade) "
+                "VALUES (1, 'Legacy student', 7, 'old-link', 'graded', 90)"
             )
         )
 
@@ -262,12 +298,15 @@ def test_legacy_submission_rows_survive_schema_migration():
     with legacy_engine.connect() as connection:
         columns = {column["name"] for column in inspect(connection).get_columns("submissions")}
         legacy_row = connection.execute(
-            text("SELECT student_name, student_id FROM submissions WHERE id = 1")
+            text(
+                "SELECT student_name, student_id, grade, grade_scale "
+                "FROM submissions WHERE id = 1"
+            )
         ).one()
     legacy_engine.dispose()
 
     assert "student_id" in columns
-    assert legacy_row == ("Legacy student", None)
+    assert legacy_row == ("Legacy student", None, 90, 100)
 
 
 def test_authentication_required_for_api_and_logout():
@@ -275,3 +314,9 @@ def test_authentication_required_for_api_and_logout():
     assert client.get("/courses").status_code == 200
     assert client.post("/auth/logout").status_code == 200
     assert client.get("/courses").status_code == 401
+
+
+def test_frontend_pages_are_not_cached():
+    for path in ("/app", "/teacher", "/student"):
+        response = client.get(path)
+        assert response.headers["cache-control"] == "no-store"

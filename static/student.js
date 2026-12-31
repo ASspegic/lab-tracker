@@ -35,10 +35,7 @@ async function loadMine() {
     heading.append(title, status);
     li.appendChild(heading);
     if (s.grade !== null) {
-      const grade = document.createElement("p");
-      grade.className = "item-meta";
-      grade.textContent = `Grade: ${s.grade}`;
-      li.appendChild(grade);
+      li.appendChild(createGradeResult(s.grade, s.grade_scale));
       if (s.feedback) {
         const feedback = document.createElement("p");
         feedback.className = "feedback";
