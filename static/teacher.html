@@ -84,6 +84,35 @@
       <section id="submissions-section">
         <h2>Submissions</h2>
         <p class="muted">New submissions appear first in Needs grading.</p>
+        <form class="submission-filters" id="submission-filter-form">
+          <div class="form-field">
+            <label for="submission-course-filter">Course</label>
+            <select id="submission-course-filter">
+              <option value="">All courses</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="submission-lab-filter">Lab</label>
+            <select id="submission-lab-filter">
+              <option value="">All labs</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="submission-status-filter">Status</label>
+            <select id="submission-status-filter">
+              <option value="all">All statuses</option>
+              <option value="submitted">Needs grading</option>
+              <option value="graded">Graded</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="submission-student-filter">Student</label>
+            <input id="submission-student-filter" type="search" placeholder="Search by name">
+          </div>
+          <button type="submit">Apply filters</button>
+          <button class="secondary" id="clear-submission-filters" type="button">Clear</button>
+        </form>
+        <p id="submission-filter-message" class="muted" role="status" hidden></p>
         <div class="submission-columns">
           <div class="submission-group" id="needs-grading">
             <h3 class="section-heading">Needs grading <span class="section-count" id="ungraded-count">0</span></h3>
@@ -94,10 +123,15 @@
             <ul class="list" id="graded-submission-list"></ul>
           </div>
         </div>
+        <div class="pagination" id="submission-pagination" hidden>
+          <button class="secondary" id="previous-submissions-page" type="button">Previous</button>
+          <span id="submission-page-info" role="status"></span>
+          <button class="secondary" id="next-submissions-page" type="button">Next</button>
+        </div>
       </section>
     </div>
   </main>
   <script src="/static/auth.js?v=3"></script>
-  <script src="/static/teacher.js?v=5"></script>
+  <script src="/static/teacher.js?v=7"></script>
 </body>
 </html>

@@ -10,9 +10,9 @@ and chat messages.
   of courses, labs, and submissions awaiting grading. Course and lab lists
   show the newest item first, with a control to expand them. They come
   before submissions; ungraded submissions appear newest first, separately
-  from graded work. Open submitted work, grade it on a 0–5 scale, and leave
-  feedback. Scores of 3–5 pass; scores of 0–2 fail (5 Excellent, 4 Good,
-  3 Acceptable).
+  from graded work, with search, course/lab/status filters, and pagination.
+  Open submitted work, grade it on a 0–5 scale, and leave feedback. Scores of
+  3–5 pass; scores of 0–2 fail (5 Excellent, 4 Good, 3 Acceptable).
 - **Student portal** (`/student`): create an account, pick a lab, upload a file
   or paste a link, and track submission status, grades, and feedback.
 - Responsive interface with clear status badges, accessible form labels, and
@@ -85,8 +85,13 @@ Tests use a separate database (`test.db`).
 | GET, POST | `/courses` | List or create courses |
 | GET, POST | `/labs` | List or create labs |
 | GET, POST | `/submissions` | List or create submissions |
+| GET | `/teacher/submissions` | Teacher-only filtered and paginated submission list |
 | PATCH | `/submissions/{id}/grade` | Set grade and feedback |
 | POST | `/upload` | Upload a file, returns its address |
+
+The teacher submission list accepts `course_id`, `lab_id`, `status`,
+`student`, `page`, and `page_size` filters. Page size defaults to 10 and is
+limited to 100.
 
 Course/lab creation and grading require a teacher account. Submitting work and
 uploading files require a student account. Students can only list and download

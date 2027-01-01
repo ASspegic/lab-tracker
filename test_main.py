@@ -273,6 +273,87 @@ def test_students_only_see_their_own_submissions():
     assert len(first_student_submissions) == 1
 
 
+def test_teacher_submission_filters_and_paginates():
+    login_as_teacher()
+    first_course = client.post(
+        "/courses",
+        json={"name": "Filter A", "code": f"FA{uuid.uuid4().hex[:6]}"},
+    ).json()
+    second_course = client.post(
+        "/courses",
+        json={"name": "Filter B", "code": f"FB{uuid.uuid4().hex[:6]}"},
+    ).json()
+    first_lab = client.post("/labs", json={
+        "title": "Lab A",
+        "deadline": "2026-08-01",
+        "course_id": first_course["id"],
+    }).json()
+    second_lab = client.post("/labs", json={
+        "title": "Lab B",
+        "deadline": "2026-08-01",
+        "course_id": second_course["id"],
+    }).json()
+
+    register_student("Alice Example")
+    first_alice_submission = client.post("/submissions", json={
+        "lab_id": first_lab["id"],
+        "file_or_link": "https://example.com/alice-first",
+    }).json()
+    second_alice_submission = client.post("/submissions", json={
+        "lab_id": first_lab["id"],
+        "file_or_link": "https://example.com/alice-second",
+    }).json()
+    register_student("Bob Example")
+    bob_submission = client.post("/submissions", json={
+        "lab_id": second_lab["id"],
+        "file_or_link": "https://example.com/bob",
+    }).json()
+
+    login_as_teacher()
+    graded = client.patch(
+        f"/submissions/{bob_submission['id']}/grade",
+        json={"grade": 4, "feedback": "Good"},
+    )
+    assert graded.status_code == 200
+
+    first_page = client.get("/teacher/submissions", params={
+        "course_id": first_course["id"],
+        "status": "submitted",
+        "student": "alice",
+        "page": 1,
+        "page_size": 1,
+    })
+    first_page_data = first_page.json()
+    assert first_page.status_code == 200
+    assert first_page_data["total"] == 2
+    assert first_page_data["ungraded_count"] == 2
+    assert first_page_data["pending_total"] >= 2
+    assert first_page_data["total_pages"] == 2
+    assert first_page_data["items"][0]["id"] == second_alice_submission["id"]
+
+    second_page = client.get("/teacher/submissions", params={
+        "course_id": first_course["id"],
+        "status": "submitted",
+        "student": "alice",
+        "page": 2,
+        "page_size": 1,
+    }).json()
+    assert second_page["items"][0]["id"] == first_alice_submission["id"]
+
+    graded_result = client.get("/teacher/submissions", params={
+        "course_id": second_course["id"],
+        "status": "graded",
+        "student": "BOB",
+    }).json()
+    assert graded_result["total"] == 1
+    assert graded_result["items"][0]["id"] == bob_submission["id"]
+
+
+def test_teacher_submission_list_requires_teacher():
+    register_student()
+    assert client.get("/teacher/submissions").status_code == 403
+
+
 def test_legacy_submission_rows_survive_schema_migration():
     legacy_engine = create_engine("sqlite:///:memory:")
     with legacy_engine.begin() as connection:

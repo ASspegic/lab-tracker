@@ -2,8 +2,9 @@ import os
 import logging
 import secrets
 import uuid
-from fastapi import FastAPI, Depends, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Depends, HTTPException, Query, Request, UploadFile
 from starlette.middleware.sessions import SessionMiddleware
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
@@ -255,6 +256,62 @@ def list_submissions(
     elif user.role != "teacher":
         raise HTTPException(status_code=403, detail="Invalid account role")
     return submissions.all()
+
+
+@app.get("/teacher/submissions", dependencies=[Depends(require_teacher)])
+def list_teacher_submissions(
+    course_id: int | None = Query(default=None, ge=1),
+    lab_id: int | None = Query(default=None, ge=1),
+    status: str = Query(default="all", pattern="^(all|submitted|graded)$"),
+    student: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    submissions = db.query(models.Submission).join(
+        models.Lab,
+        models.Submission.lab_id == models.Lab.id,
+    )
+    if course_id is not None:
+        submissions = submissions.filter(models.Lab.course_id == course_id)
+    if lab_id is not None:
+        submissions = submissions.filter(models.Submission.lab_id == lab_id)
+    if status == "submitted":
+        submissions = submissions.filter(models.Submission.grade.is_(None))
+    elif status == "graded":
+        submissions = submissions.filter(models.Submission.grade.is_not(None))
+    if student and student.strip():
+        submissions = submissions.filter(
+            models.Submission.student_name.ilike(f"%{student.strip()}%")
+        )
+
+    total = submissions.count()
+    ungraded_count = submissions.filter(models.Submission.grade.is_(None)).count()
+    graded_count = submissions.filter(models.Submission.grade.is_not(None)).count()
+    total_pages = max(1, (total + page_size - 1) // page_size)
+    page = min(page, total_pages)
+    items = (
+        submissions.order_by(models.Submission.id.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+        .all()
+    )
+    pending_total = (
+        db.query(func.count(models.Submission.id))
+        .filter(models.Submission.grade.is_(None))
+        .scalar()
+    )
+
+    return {
+        "items": items,
+        "total": total,
+        "ungraded_count": ungraded_count,
+        "graded_count": graded_count,
+        "pending_total": pending_total or 0,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+    }
 
 
 @app.patch(

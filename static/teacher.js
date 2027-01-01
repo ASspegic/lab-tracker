@@ -5,6 +5,8 @@ async function namesById(url, field) {
 }
 
 const LIST_PREVIEW_LIMIT = 1;
+const SUBMISSION_PAGE_SIZE = 10;
+let submissionsPage = 1;
 
 function renderExpandableList(items, list, button, emptyMessage, renderItem) {
   let expanded = false;
@@ -35,9 +37,16 @@ async function loadCourses() {
   document.getElementById("course-count").textContent = courses.length;
   const select = document.getElementById("lab-course-id");
   select.innerHTML = '<option value="">Choose a course</option>';
+  const courseFilter = document.getElementById("submission-course-filter");
+  const selectedCourse = courseFilter.value;
+  courseFilter.innerHTML = '<option value="">All courses</option>';
   courses.forEach((c) => {
     select.add(new Option(`${c.code}: ${c.name}`, c.id));
+    courseFilter.add(new Option(`${c.code}: ${c.name}`, c.id));
   });
+  if (courses.some((course) => String(course.id) === selectedCourse)) {
+    courseFilter.value = selectedCourse;
+  }
   renderExpandableList(
     courses,
     list,
@@ -85,6 +94,20 @@ async function loadLabs() {
   const courses = await namesById("/courses", "name");
   const list = document.getElementById("lab-list");
   document.getElementById("lab-count").textContent = labs.length;
+  const labFilter = document.getElementById("submission-lab-filter");
+  const selectedLab = labFilter.value;
+  labFilter.innerHTML = '<option value="">All labs</option>';
+  labs.forEach((lab) => {
+    labFilter.add(
+      new Option(
+        `${lab.title} (${courses[lab.course_id] || "Course"})`,
+        lab.id,
+      ),
+    );
+  });
+  if (labs.some((lab) => String(lab.id) === selectedLab)) {
+    labFilter.value = selectedLab;
+  }
   renderExpandableList(
     labs,
     list,
@@ -128,30 +151,87 @@ document.getElementById("lab-form").addEventListener("submit", async (e) => {
 
 // ---- Submissions ----
 async function loadSubmissions() {
-  const res = await fetch("/submissions");
-  const subs = await res.json();
+  const params = new URLSearchParams({
+    page: String(submissionsPage),
+    page_size: String(SUBMISSION_PAGE_SIZE),
+    status: document.getElementById("submission-status-filter").value,
+  });
+  const courseId = document.getElementById("submission-course-filter").value;
+  const labId = document.getElementById("submission-lab-filter").value;
+  const studentName = document.getElementById("submission-student-filter").value.trim();
+  if (courseId) params.set("course_id", courseId);
+  if (labId) params.set("lab_id", labId);
+  if (studentName) params.set("student", studentName);
+
+  const message = document.getElementById("submission-filter-message");
+  message.hidden = true;
+  const res = await fetch(`/teacher/submissions?${params}`);
+  if (!res.ok) {
+    message.textContent = `Could not load submissions (HTTP ${res.status}).`;
+    message.hidden = false;
+    return;
+  }
+
+  const result = await res.json();
   const labs = await namesById("/labs", "title");
-  const newestFirst = [...subs].sort((first, second) => second.id - first.id);
-  const ungraded = newestFirst.filter((submission) => submission.grade === null);
-  const graded = newestFirst.filter((submission) => submission.grade !== null);
+  const ungraded = result.items.filter((submission) => submission.grade === null);
+  const graded = result.items.filter((submission) => submission.grade !== null);
   const ungradedList = document.getElementById("ungraded-submission-list");
   const gradedList = document.getElementById("graded-submission-list");
 
-  document.getElementById("pending-count").textContent = ungraded.length;
-  document.getElementById("ungraded-count").textContent = ungraded.length;
-  document.getElementById("graded-count").textContent = graded.length;
+  document.getElementById("pending-count").textContent = result.pending_total;
+  document.getElementById("ungraded-count").textContent = result.ungraded_count;
+  document.getElementById("graded-count").textContent = result.graded_count;
   ungradedList.replaceChildren(...ungraded.map((submission) =>
     renderSubmission(submission, labs[submission.lab_id])));
   gradedList.replaceChildren(...graded.map((submission) =>
     renderSubmission(submission, labs[submission.lab_id])));
 
   if (!ungraded.length) {
-    ungradedList.appendChild(emptyState("Nothing waiting for grading."));
+    const emptyMessage = result.ungraded_count
+      ? "No ungraded submissions on this page."
+      : "No ungraded submissions match these filters.";
+    ungradedList.appendChild(emptyState(emptyMessage));
   }
   if (!graded.length) {
-    gradedList.appendChild(emptyState("No graded submissions yet."));
+    const emptyMessage = result.graded_count
+      ? "No graded submissions on this page."
+      : "No graded submissions match these filters.";
+    gradedList.appendChild(emptyState(emptyMessage));
   }
+
+  submissionsPage = result.page;
+  const pagination = document.getElementById("submission-pagination");
+  pagination.hidden = result.total_pages <= 1;
+  document.getElementById("submission-page-info").textContent =
+    `Page ${result.page} of ${result.total_pages} · ${result.total} submissions`;
+  document.getElementById("previous-submissions-page").disabled =
+    result.page <= 1;
+  document.getElementById("next-submissions-page").disabled =
+    result.page >= result.total_pages;
 }
+
+document.getElementById("submission-filter-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  submissionsPage = 1;
+  loadSubmissions();
+});
+
+document.getElementById("clear-submission-filters").addEventListener("click", () => {
+  document.getElementById("submission-filter-form").reset();
+  submissionsPage = 1;
+  loadSubmissions();
+});
+
+document.getElementById("previous-submissions-page").addEventListener("click", () => {
+  submissionsPage = Math.max(1, submissionsPage - 1);
+  loadSubmissions();
+});
+
+document.getElementById("next-submissions-page").addEventListener("click", () => {
+  submissionsPage += 1;
+  loadSubmissions();
+});
 
 function renderSubmission(submission, labTitle) {
   const item = document.createElement("li");
@@ -262,8 +342,6 @@ function makeGradeForm(id, isLegacy = false) {
 
 setupAuth("teacher", false).then((authenticated) => {
   if (authenticated) {
-    loadCourses();
-    loadLabs();
-    loadSubmissions();
+    Promise.all([loadCourses(), loadLabs()]).then(loadSubmissions);
   }
 });
